@@ -24,24 +24,48 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Stage only the game files (no .git, node_modules, tooling)
+      # Pages must be enabled once by a repo admin
+      # (Settings -> Pages -> Source: "GitHub Actions").
+      - name: Check whether Pages is enabled
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is enabled - deploying."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## GitHub Pages is not enabled yet"
+              echo ""
+              echo "Open **Settings -> Pages -> Source** and select **GitHub Actions**,"
+              echo "then re-run this workflow (or push any commit)."
+              echo ""
+              echo "The game itself is already on the branch \`arena/0602b269-sky-maestro\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::GitHub Pages not enabled - Settings > Pages > Source: GitHub Actions, then re-run."
+          fi
+
       - name: Stage site
+        if: steps.check.outputs.enabled == 'true'
         run: |
           mkdir -p _site
           cp index.html _site/
           cp -r css js assets _site/
           cp README.md LICENSE _site/
 
-      - name: Enable Pages (if not yet enabled)
+      - name: Configure Pages
+        if: steps.check.outputs.enabled == 'true'
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload artifact
+        if: steps.check.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
       - name: Deploy to GitHub Pages
+        if: steps.check.outputs.enabled == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
