@@ -1,0 +1,7 @@
+node_modules/
+dist/*
+!dist/SkyMaestro-v1.0.0.zip
+*.log
+.DS_Store
+.npm/
+_site/

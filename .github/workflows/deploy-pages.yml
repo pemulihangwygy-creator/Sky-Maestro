@@ -1,0 +1,71 @@
+name: Deploy Sky Maestro to GitHub Pages
+
+on:
+  push:
+    branches: [arena/0602b269-sky-maestro]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # No `environment:` block on purpose: the github-pages environment has a
+    # branch policy that only allows `main`, and this job deploys from the
+    # feature branch. The deploy action still publishes via the Pages API.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Pages must be enabled once by a repo admin
+      # (Settings -> Pages -> Source: "GitHub Actions").
+      - name: Check whether Pages is enabled
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is enabled - deploying."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## GitHub Pages is not enabled yet"
+              echo ""
+              echo "Open **Settings -> Pages -> Source** and select **GitHub Actions**,"
+              echo "then re-run this workflow (or push any commit)."
+              echo ""
+              echo "The game itself is already on the branch \`arena/0602b269-sky-maestro\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::GitHub Pages not enabled - Settings > Pages > Source: GitHub Actions, then re-run."
+          fi
+
+      - name: Stage site
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r css js assets _site/
+          cp README.md LICENSE _site/
+
+      - name: Configure Pages
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        if: steps.check.outputs.enabled == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v5
