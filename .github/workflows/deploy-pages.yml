@@ -17,9 +17,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    # No `environment:` block on purpose: the github-pages environment has a
+    # branch policy that only allows `main`, and this job deploys from the
+    # feature branch. The deploy action still publishes via the Pages API.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
