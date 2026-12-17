@@ -12,7 +12,10 @@ Built to be published on [CrazyGames](https://www.crazygames.com/) — also play
 
 | System | Details |
 | --- | --- |
-| **Combat** | Drag anywhere (or WASD/arrows) to fly — guns fire automatically. 6 enemy types + multi-pattern bosses every 5th wave. |
+| **Combat** | Drag anywhere (or WASD/arrows / gamepad) to fly — guns fire automatically. 6 enemy types + multi-pattern bosses every 5th wave. Planes **bank into turns** with animated engine flames. |
+| **Plane traits** | Every plane has a unique passive trait (shown in hangar & shop): **ACE WING** +12% rate · **SWARM ROUNDS** +1 pierce · **VIPER FANG** +18% damage · **AEGIS HULL** −12% damage taken · **PHASE CLOAK** 15% negate · **AFTERBURNER** +14% speed. |
+| **Elite enemies** | From **wave 10**: gold-tinted **ELITES** with 2.2× hull, floating HP bar, double coin/XP/score rewards and gem drops. |
+| **Juice / FX** | Hit-stop on big kills, shockwave rings, layered explosions, bullet trails, muzzle flash, damage smoke, **boss WARNING banner**, dusk parallax (sun glow, mountain silhouettes, dual-layer clouds). |
 | **Shield** | Shield cores absorb **3 hits** each. Capacity grows with planes, armor modules and upgrades. |
 | **Coins** | Every kill drops coins (magnet-collectible). Spend on planes, modules, boosts, upgrades, paint jobs. |
 | **Levels** | Full **1 → 100** XP curve with coin rewards per level and a MAX LEVEL cap. |
@@ -22,7 +25,8 @@ Built to be published on [CrazyGames](https://www.crazygames.com/) — also play
 | **Boosts** | Spend coins on **2X EXP** and **2X COINS** (30 min each, stacks to 2 hours). |
 | **Rank** | **Real-time leaderboard**: your level, your live rank, top 1…N — rival pilots keep gaining XP while you play. |
 | **Weapons** | 8 projectile patterns: single, twin, triple spread, flak, quad, pulse laser, homing missiles, plasma cannon. |
-| **Monetization-ready** | CrazyGames SDK wired in: `gameplayStart/Stop` + rewarded ad (revive). |
+| **Monetization-ready** | **CrazyGames SDK v3**: `loadingStart/Stop`, `gameplayStart/Stop` on run start/resume/pause, callback-style `requestAd` (sim paused + audio muted during ads), platform `muteAudio` override. |
+| **Modern web APIs** | Gamepad (stick/dpad, A=start… pause), Screen Wake Lock during runs, Vibration on damage, `prefers-reduced-motion` support. |
 | **Audio** | Fully synthesized chiptune music + SFX (WebAudio — zero audio files). |
 | **Art** | 100% procedural pixel art (sprite sheet defined in code) + a generated pixel TTF for the UI. |
 
@@ -31,7 +35,8 @@ Built to be published on [CrazyGames](https://www.crazygames.com/) — also play
 - **Move:** drag anywhere on the screen (mouse/touch) — relative drag, so your finger never covers the ship. Keyboard: `WASD` / `ARROWS`.
 - **Fire:** automatic.
 - **Nuke:** `SPACE` (nuke pickups drop from enemies, holds up to 3).
-- **Pause:** `ESC` or the pause button.
+- **Pause:** `ESC`, gamepad `START`, or the pause button.
+- **Gamepad:** left stick / d-pad to fly, `A` for nuke, `START` to pause.
 
 ## RUN LOCALLY
 
@@ -121,11 +126,15 @@ export default {
 1. Push this repository to GitHub (done — branch `arena/0602b269-sky-maestro`).
 2. Grab the build: download the **`SkyMaestro-v1.1.0.zip`** from this repo's *Releases* (or zip the repo yourself — no build step needed).
 3. Open the [CrazyGames developer portal](https://developer.crazygames.com/) → **New game** → upload the zip (or point it at the GitHub Pages URL).
-4. The SDK is already integrated:
-   - `gameplayStart()` on run start / revive, `gameplayStop()` on death / quit,
-   - rewarded ad for **REVIVE** on the game-over screen,
+4. The **SDK v3** integration is already wired:
+   - `await SDK.init()` + `loadingStart/LoadingStop` around boot,
+   - `gameplayStart()` on run start / resume / revive, `gameplayStop()` on pause / menus / game-over,
+   - rewarded ad via `ad.requestAd('rewarded', { adStarted, adFinished, adError })` —
+     simulation pauses and WebAudio mutes while the ad plays,
+   - platform mute (`SDK.game.settings.muteAudio`) overrides the in-game toggle,
    - audio unlocks on first user gesture (their audio policy),
-   - keyboard + touch controls, responsive letterboxed canvas, mobile-safe layout.
+   - keyboard + touch + gamepad controls, responsive letterboxed canvas, mobile-safe layout,
+   - no custom fullscreen button (banned by CrazyGames QA rules).
 5. Test in their QA environment, then submit for review.
 
 ### GitHub Pages (one-time setup)
@@ -145,12 +154,17 @@ but GitHub only allows a **repo admin** to create the Pages site the first time:
 - [x] Mobile: touch drag controls, responsive UI, safe-area insets
 - [x] Pause/resume on tab visibility, no runaway loops on background tabs
 - [x] English UI, pixel art style, self-contained
+- [x] SDK v3 ready for Full Launch (init, loading, gameplay, ads, mute priority)
+- [x] Download stays tiny (~100 KB, well under the 50 MB / 20 MB mobile caps) — no frameworks
+- [x] Physics are dt-based and frame-rate independent (verified at 60+ fps, clamped long frames)
+- [x] No custom fullscreen button, no cross-promotion, no external logins
 
 ## DESIGN NOTES
 
 - **Monetization** stays player-friendly: everything is earnable with coins; rewarded ads are optional (revive only).
-- **Balance knobs** all live in `js/config.js` — XP curve (`xpForLevel`), enemy scaling (`scaleEnemy`), shop stock, forge costs.
+- **Balance knobs** all live in `js/config.js` — XP curve (`xpForLevel`), enemy scaling (`scaleEnemy`), shop stock, forge costs, plane traits.
 - **No frameworks, no bundler** — vanilla ES modules so the game is instantly auditable and instantly shippable.
+- **Why plain Canvas 2D in 2026:** Phaser ("Caladan" 4.x, ~1.38 MB min+gz) and PixiJS 8 (~450 KB) are excellent engines, but for a small sprite game they add hundreds of KB and a rewrite risk for zero gameplay gain — Canvas 2D remains the expert-recommended choice for this class of game, and benchmarks keep it competitive for sprite workloads. Staying dependency-free also keeps the CrazyGames package tiny (mobile-homepage eligibility wants ≤20 MB) and the whole game auditable in one sitting.
 
 ## LICENSE
 
