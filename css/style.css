@@ -453,7 +453,7 @@ body {
 }
 .plane-row:hover { border-color: var(--line-bright); }
 .plane-row.active { border-color: var(--accent); background: #14324a; }
-.plane-row .sprite-img { width: 32px; height: 32px; image-rendering: pixelated; }
+.plane-row .sprite-img { width: 40px; height: 40px; image-rendering: pixelated; }
 .plane-row .p-name { font-size: 13px; letter-spacing: 1px; }
 .plane-row .p-sub { font-size: 9px; color: var(--dim); }
 .plane-row .p-power { margin-left: auto; font-size: 11px; color: var(--gold); }
@@ -476,7 +476,7 @@ body {
   background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,0.18) 3px 4px);
   pointer-events: none;
 }
-#plane-preview { width: 96px; height: 96px; image-rendering: pixelated; }
+#plane-preview { width: 136px; height: 136px; image-rendering: pixelated; }
 .preview-col h3 { font-size: 18px; letter-spacing: 3px; color: var(--accent); margin-top: 4px; }
 .preview-col p { font-size: 10px; line-height: 1.5; margin-top: 5px; min-height: 30px; }
 .paint-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
