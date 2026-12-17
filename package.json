@@ -1,0 +1,13 @@
+{
+  "name": "sky-maestro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sky Maestro - pixel aerial combat shooter (HTML5, CrazyGames ready)",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "test": "node test/smoke.mjs",
+    "build:font": "node tools/build-font.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Sky Maestro - Pixel Aerial Combat</title>
+  <meta name="description" content="Sky Maestro: pilot your custom fighter, blast enemies, collect coins, forge modules and climb the real-time rank. A pixel HTML5 shooter.">
+  <meta name="theme-color" content="#060a18">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060a18'/%3E%3Crect x='7' y='2' width='2' height='3' fill='%23e8f7ff'/%3E%3Crect x='6' y='5' width='4' height='4' fill='%234cc9f0'/%3E%3Crect x='3' y='8' width='10' height='3' fill='%232a6fbb'/%3E%3Crect x='6' y='11' width='4' height='2' fill='%23ffd166'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="480" height="270" aria-label="Sky Maestro game"></canvas>
+
+  <div id="ui">
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-cluster hud-left">
+          <div class="hp-line">
+            <div class="hp-bar"><div id="hp-fill"></div></div>
+            <span id="hp-text" class="hud-text">100</span>
+          </div>
+          <div id="shield-pips" class="shield-pips"></div>
+        </div>
+
+        <div class="hud-cluster hud-center">
+          <div class="level-line">
+            <span class="lvl-badge">LV <b id="hud-level">1</b></span>
+            <div class="xp-bar"><div id="xp-fill"></div></div>
+          </div>
+          <div id="wave-chip" class="wave-chip">WAVE 1</div>
+        </div>
+
+        <div class="hud-cluster hud-right">
+          <div class="hud-stat"><i class="coin-ico"></i><b id="hud-coins">0</b><span id="coin-2x" class="badge hidden">2X</span></div>
+          <div class="hud-stat dim">SCORE <b id="hud-score">0</b></div>
+          <button id="btn-pause" class="icon-btn" aria-label="Pause">&#10073;&#10073;</button>
+        </div>
+      </div>
+
+      <div id="boss-bar" class="hidden">
+        <span id="boss-name">DREADNOUGHT</span>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div id="boost-hud" class="boost-hud"></div>
+        <div class="hud-bottom-right">
+          <div id="combo-chip" class="combo-chip hidden">x2</div>
+          <div id="nuke-chip" class="nuke-chip hidden">NUKE <b>1</b><span class="key">SPACE</span></div>
+        </div>
+      </div>
+
+      <div id="run-banner" class="run-banner hidden"></div>
+    </div>
+
+    <!-- ================= MENU ================= -->
+    <section id="scr-menu" class="screen">
+      <div class="title-block">
+        <h1 class="game-title">SKY MAESTRO</h1>
+        <div class="subtitle">PIXEL AERIAL COMBAT</div>
+      </div>
+
+      <div class="menu-chips">
+        <span class="chip">LV <b id="menu-level">1</b></span>
+        <span class="chip gold"><i class="coin-ico"></i><b id="menu-coins">0</b></span>
+        <span class="chip">POWER <b id="menu-power">0</b></span>
+        <span class="chip">RANK <b id="menu-rank">#-</b></span>
+      </div>
+
+      <div class="menu-grid">
+        <button id="btn-play" class="btn primary big">PLAY</button>
+        <button id="btn-hangar" class="btn">HANGAR</button>
+        <button id="btn-shop" class="btn">SHOP</button>
+        <button id="btn-forge" class="btn">FORGE</button>
+        <button id="btn-rank" class="btn">RANK</button>
+        <button id="btn-upgrades" class="btn">UPGRADES</button>
+        <button id="btn-help" class="btn">HELP</button>
+      </div>
+
+      <div class="menu-footer">
+        <button id="btn-sound" class="btn tiny">SOUND ON</button>
+        <button id="btn-music" class="btn tiny">MUSIC ON</button>
+        <span class="ver">v1.0.0</span>
+      </div>
+    </section>
+
+    <!-- ================= HANGAR ================= -->
+    <section id="scr-hangar" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>HANGAR</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="hangar-body">
+        <div class="panel scroll" id="plane-list"></div>
+        <div class="panel preview-col">
+          <div class="preview-stage"><canvas id="plane-preview" width="96" height="96"></canvas></div>
+          <h3 id="plane-name">ARROW</h3>
+          <p id="plane-desc" class="dim"></p>
+          <div class="section-label">PAINT JOB</div>
+          <div class="paint-row" id="paint-row"></div>
+        </div>
+        <div class="panel scroll stats-col">
+          <div class="power-badge">POWER <b id="hangar-power">0</b></div>
+          <div id="stat-bars"></div>
+          <div class="section-label">MODULE SLOTS</div>
+          <div class="slots" id="module-slots"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SHOP ================= -->
+    <section id="scr-shop" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>SHOP</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="tabs" id="shop-tabs">
+        <button class="tab active" data-tab="planes">PLANES</button>
+        <button class="tab" data-tab="modules">MODULES</button>
+        <button class="tab" data-tab="boosts">BOOSTS</button>
+      </div>
+      <div class="refresh-bar">
+        <span id="shop-timer">REFRESH IN --:--</span>
+        <button id="btn-instant-refresh" class="btn tiny">REFRESH NOW</button>
+      </div>
+      <div class="shop-grid scroll" id="shop-grid"></div>
+    </section>
+
+    <!-- ================= FORGE ================= -->
+    <section id="scr-forge" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>FORGE</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="tabs" id="forge-tabs">
+        <button class="tab active" data-slot="all">ALL</button>
+        <button class="tab" data-slot="weapon">WEAPON</button>
+        <button class="tab" data-slot="engine">ENGINE</button>
+        <button class="tab" data-slot="armor">ARMOR</button>
+        <button class="tab" data-slot="gadget">GADGET</button>
+      </div>
+      <div class="forge-body">
+        <div class="panel scroll" id="forge-list"></div>
+        <div class="panel scroll" id="forge-detail"></div>
+      </div>
+    </section>
+
+    <!-- ================= RANK ================= -->
+    <section id="scr-rank" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>RANK</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="rank-body">
+        <div class="panel rank-me">
+          <div class="rank-me-top">
+            <div>
+              <div class="section-label">CALLSIGN</div>
+              <button id="btn-callsign" class="btn tiny">ACE &#9998;</button>
+            </div>
+            <div class="rank-big">
+              <span class="rank-pos" id="my-rank">#1</span>
+              <span class="rank-of" id="rank-total">of 17</span>
+            </div>
+          </div>
+          <div class="rank-me-stats">
+            <div class="mini-stat">LEVEL <b id="rank-my-level">1</b></div>
+            <div class="mini-stat">POWER <b id="rank-my-power">0</b></div>
+            <div class="mini-stat">BEST RANK <b id="rank-best">#-</b></div>
+          </div>
+          <div class="xp-bar big"><div id="rank-xp-fill"></div></div>
+          <div class="xp-caption" id="rank-xp-caption">0 / 40 XP</div>
+        </div>
+        <div class="panel scroll board">
+          <div class="board-head"><span class="live-dot"></span> REAL-TIME STANDINGS</div>
+          <div id="rank-rows"></div>
+        </div>
+      </div>
+      <div class="rank-note dim">Rivals keep flying while you play &mdash; ranks update live every second.</div>
+    </section>
+
+    <!-- ================= UPGRADES ================= -->
+    <section id="scr-upgrades" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>UPGRADES</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="panel scroll upgrade-list" id="upgrade-list"></div>
+    </section>
+
+    <!-- ================= HELP ================= -->
+    <section id="scr-help" class="screen hidden">
+      <header class="scr-head">
+        <button class="btn small back">&#9664; BACK</button>
+        <h2>HOW TO PLAY</h2>
+        <div class="head-coins"><i class="coin-ico"></i><b class="coins-val">0</b></div>
+      </header>
+      <div class="panel scroll help-body">
+        <h3>CONTROLS</h3>
+        <p><b>MOVE:</b> drag anywhere on screen (touch/mouse) or <b>WASD / ARROWS</b>. Your guns fire automatically.</p>
+        <p><b>NUKE:</b> press <b>SPACE</b> when you have one (dropped by enemies).</p>
+        <p><b>PAUSE:</b> <b>ESC</b> or the pause button.</p>
+
+        <h3>CORE LOOP</h3>
+        <p>Destroy enemies &rarr; collect <b>coins</b> &amp; <b>XP</b> &rarr; level up from <b>1 to 100</b> &rarr; spend coins in the <b>SHOP</b> on planes &amp; modules.</p>
+
+        <h3>SHIELD</h3>
+        <p>Shield pickups absorb <b>3 hits</b> each. Your maximum shield capacity comes from your plane and upgrades.</p>
+
+        <h3>SHOP</h3>
+        <p>Only <b>2 planes</b> and <b>4 modules</b> are offered at a time and stock <b>refreshes every hour</b>. Use coins for an instant refresh.</p>
+
+        <h3>FORGE</h3>
+        <p>Upgrade modules up to <b>5 stars</b> and <b>tune</b> them for a custom bonus stat. Scrap duplicates for coins. Forge is where you build your perfect attack.</p>
+
+        <h3>BOOSTS</h3>
+        <p>Spend coins on <b>2X EXP</b> and <b>2X COINS</b> (30 minutes each, stacks up to 2 hours).</p>
+
+        <h3>RANK</h3>
+        <p>The leaderboard is <b>real-time</b>: rival pilots keep gaining XP while you play. Reach <b>level 100</b> and claim <b>#1</b>.</p>
+      </div>
+    </section>
+
+    <!-- ================= PAUSE ================= -->
+    <section id="scr-pause" class="overlay hidden">
+      <div class="dialog">
+        <h2>PAUSED</h2>
+        <div class="stack">
+          <button id="btn-resume" class="btn primary">RESUME</button>
+          <button id="btn-restart" class="btn">RESTART RUN</button>
+          <button id="btn-pause-sound" class="btn">SOUND ON</button>
+          <button id="btn-pause-music" class="btn">MUSIC ON</button>
+          <button id="btn-quit" class="btn danger">QUIT TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GAME OVER ================= -->
+    <section id="scr-gameover" class="overlay hidden">
+      <div class="dialog wide">
+        <h2 id="go-title">SHIP DESTROYED</h2>
+        <div class="go-stats" id="go-stats"></div>
+        <div id="go-levels" class="go-levels hidden"></div>
+        <div class="row wrap">
+          <button id="btn-revive" class="btn gold">WATCH AD &middot; REVIVE</button>
+          <button id="btn-retry" class="btn primary">RETRY</button>
+          <button id="btn-go-menu" class="btn">MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MODAL ================= -->
+    <div id="modal" class="overlay hidden">
+      <div class="dialog">
+        <h3 id="modal-title">TITLE</h3>
+        <div id="modal-body" class="modal-body"></div>
+        <div class="row" id="modal-actions"></div>
+      </div>
+    </div>
+
+    <!-- ================= TOASTS ================= -->
+    <div id="toasts"></div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
