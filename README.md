@@ -128,6 +128,16 @@ export default {
    - keyboard + touch controls, responsive letterboxed canvas, mobile-safe layout.
 5. Test in their QA environment, then submit for review.
 
+### GitHub Pages (one-time setup)
+
+The workflow `.github/workflows/deploy-pages.yml` deploys the game on every push,
+but GitHub only allows a **repo admin** to create the Pages site the first time:
+
+1. Open the repo on GitHub → **Settings → Pages**
+2. Under **Build and deployment → Source**, pick **GitHub Actions**
+3. Done — the workflow deploys automatically (and re-runs on every push).
+   Live URL: `https://pemulihangwygy-creator.github.io/Sky-Maestro/`
+
 ### Requirements checklist (met)
 
 - [x] Works in an iframe, no `localStorage`/popup assumptions (all storage wrapped in try/catch)
