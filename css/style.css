@@ -899,3 +899,28 @@ body {
   .menu-grid { margin: 8px 0; }
   .menu-chips { margin: 6px 0 2px; }
 }
+
+/* ---- plane traits (unique passives) ---- */
+.trait-line {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--gold);
+  margin-top: 6px;
+  text-shadow: 0 1px 0 rgba(0,0,0,0.6);
+}
+.p-trait {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--gold);
+  margin-top: 2px;
+}
+.trait-chip {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: var(--gold);
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  background: rgba(255, 209, 102, 0.08);
+  padding: 3px 5px;
+  margin-bottom: 6px;
+  text-align: center;
+}

@@ -5,11 +5,19 @@
 import { ENEMIES, scaleEnemy, GAME } from './config.js';
 import { sfx } from './audio.js';
 import { input, keyAxis, resetDrag } from './input.js';
+import { spriteSize } from './sprites.js';
+
+function buzz(ms) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch (e) { /* ignore */ }
+}
 
 // ------------------------------------------------------------
 // Particles & floating text
 // ------------------------------------------------------------
 export function burst(g, x, y, colors, n = 12, speed = 90, size = 2, life = 0.5) {
+  if (g.reduceMotion) n = Math.ceil(n * 0.5);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.35 + Math.random() * 0.85);
@@ -88,14 +96,15 @@ export function updatePlayer(g, dt) {
     p.fireTimer = Math.max(0.05, 1 / rate);
   }
 
-  // engine trail
+  // engine trail + damage smoke
+  const planeH = spriteSize(g.currentPlaneSprite()).h;
   p.trailT -= dt;
   if (p.trailT <= 0) {
     p.trailT = 0.03;
     const plane = g.currentPlaneColors();
     g.particles.push({
       x: p.x + (Math.random() * 4 - 2),
-      y: p.y + 8,
+      y: p.y + planeH / 2 + 1,
       vx: (Math.random() - 0.5) * 12,
       vy: 70 + Math.random() * 30,
       life: 0.3,
@@ -103,6 +112,17 @@ export function updatePlayer(g, dt) {
       color: Math.random() < 0.5 ? '#ffd166' : plane[1],
       size: 2,
       drag: 0.94,
+    });
+  }
+  if (p.hp < p.maxHp * 0.5 && Math.random() < dt * 14) {
+    g.particles.push({
+      x: p.x + (Math.random() * 10 - 5),
+      y: p.y + planeH / 2 - 2,
+      vx: (Math.random() - 0.5) * 10,
+      vy: -16 - Math.random() * 14,
+      life: 0.55, maxLife: 0.55,
+      color: Math.random() < 0.5 ? '#5a6474' : '#3c4454',
+      size: 2, drag: 0.95,
     });
   }
 }
@@ -132,8 +152,10 @@ export function fireWeapon(g) {
   const p = g.player;
   const st = g.stats;
   const dmg = st.dmg;
-  const muzzleY = p.y - 8;
-  const M = 460;
+  const muzzleY = p.y - spriteSize(g.currentPlaneSprite()).h / 2 + 2;
+  const M = 460 * (st.bulletMul || 1);
+  const start = g.bullets.length;
+  let snd = 'shoot';
 
   switch (st.proj) {
     case 'double': {
@@ -162,10 +184,10 @@ export function fireWeapon(g) {
     }
     case 'laser': {
       g.addBullet(mkBullet(p.x, muzzleY, 0, {
-        dmg, speed: 640, r: 2, pierce: 1, life: 0.8, kind: 'laser', color: '#7dffff',
+        dmg, speed: 640 * (st.bulletMul || 1), r: 2, pierce: 1, life: 0.8, kind: 'laser', color: '#7dffff',
       }));
-      sfx('laser');
-      return;
+      snd = 'laser';
+      break;
     }
     case 'homing': {
       g.addBullet(mkBullet(p.x - 6, p.y + 2, -0.35, {
@@ -188,7 +210,11 @@ export function fireWeapon(g) {
       break;
     }
   }
-  sfx('shoot');
+  // HORNET trait: swarm rounds pierce one extra target
+  if (st.planeId === 'hornet') {
+    for (let i = start; i < g.bullets.length; i++) g.bullets[i].pierce += 1;
+  }
+  sfx(snd);
 }
 
 // ------------------------------------------------------------
@@ -225,6 +251,22 @@ export function spawnEnemy(g, type, x, y = -18) {
     e.y = -30;
     g.event('boss', { action: 'spawn', hp: e.hp, maxHp: e.maxHp });
     sfx('boss');
+  } else if (g.wave >= 10 && Math.random() < 0.16) {
+    // ELITE: waves 10+, gold-tinted, tougher, double rewards
+    e.elite = true;
+    e.hp = Math.round(e.hp * 2.2);
+    e.maxHp = e.hp;
+    e.def = {
+      ...e.def,
+      coins: Math.round(e.def.coins * 2),
+      xp: Math.round(e.def.xp * 2),
+      score: Math.round(e.def.score * 2),
+      contact: Math.round(e.def.contact * 1.15),
+    };
+    e.size = Math.max(e.size + 1, Math.round(e.size * 1.15));
+    e.r = e.size;
+    floatText(g, x, y + 30, 'ELITE', '#ffd166', 1);
+    sfx('shield');
   }
   g.enemies.push(e);
   return e;
@@ -393,6 +435,24 @@ export function updateEnemy(g, e, dt) {
     }
   }
 
+  // elite shimmer + damage smoke
+  if (e.elite && Math.random() < dt * 10) {
+    g.particles.push({
+      x: e.x + (Math.random() * 14 - 7), y: e.y,
+      vx: 0, vy: 26, life: 0.4, maxLife: 0.4,
+      color: '#ffd166', size: 1, drag: 0.95,
+    });
+  }
+  if (!e.isBoss && e.hp < e.maxHp * 0.4 && Math.random() < dt * 12) {
+    g.particles.push({
+      x: e.x + (Math.random() * 10 - 5), y: e.y - 2,
+      vx: (Math.random() - 0.5) * 8, vy: -12 - Math.random() * 10,
+      life: 0.5, maxLife: 0.5,
+      color: Math.random() < 0.5 ? '#4a5163' : '#343b4d',
+      size: 2, drag: 0.95,
+    });
+  }
+
   // despawn past the bottom
   if (e.y > g.H + 26) e.dead = true;
 }
@@ -413,6 +473,9 @@ export function killEnemy(g, e) {
   const d = e.def;
 
   if (e.isBoss) {
+    g.addRing(e.x, e.y, '#f72585', 96, 2.6);
+    g.addRing(e.x, e.y, '#ffd166', 64, 2.2);
+    g.hitStop = Math.max(g.hitStop, 0.14);
     burst(g, e.x, e.y, ['#f72585', '#ffd166', '#ffffff', '#9b5de5'], 46, 170, 3, 0.9);
     burst(g, e.x - 20, e.y, ['#ff9f1c', '#ffffff'], 20, 130, 2, 0.7);
     burst(g, e.x + 20, e.y, ['#ff9f1c', '#ffffff'], 20, 130, 2, 0.7);
@@ -428,9 +491,17 @@ export function killEnemy(g, e) {
     spawnPowerup(g, 'nuke', e.x + 30, e.y);
     g.event('boss', { action: 'dead' });
   } else {
-    burst(g, e.x, e.y, ['#ff9f1c', '#ffe66d', '#ffffff', d.sprite === 'e_tank' ? '#8d99ae' : '#e63946'], e.type === 'tank' ? 22 : 12, 110, 2, 0.55);
-    sfx('explode');
-    if (e.type === 'tank') g.shake(3);
+    if (e.elite) {
+      g.addRing(e.x, e.y, '#ffd166', 46, 2.4);
+      g.hitStop = Math.max(g.hitStop, 0.06);
+      burst(g, e.x, e.y, ['#ffd166', '#fff3c4', '#ffffff', '#e0a111'], 20, 130, 2, 0.6);
+      sfx('explode');
+      g.shake(4);
+    } else {
+      burst(g, e.x, e.y, ['#ff9f1c', '#ffe66d', '#ffffff', d.sprite === 'e_tank' ? '#8d99ae' : '#e63946'], e.type === 'tank' ? 22 : 12, 110, 2, 0.55);
+      sfx('explode');
+      if (e.type === 'tank') { g.shake(3); g.addRing(e.x, e.y, '#8d99ae', 34, 2.0); }
+    }
   }
 
   // rewards
@@ -461,8 +532,8 @@ export function spawnPowerup(g, type, x, y, value = 0) {
 
 export function maybeDrop(g, e) {
   const d = e.def;
-  // coins: always (value scales with enemy)
-  if (d.coins > 12) {
+  // coins: always (value scales with enemy); elites always drop gems
+  if (d.coins > 12 || e.elite) {
     spawnPowerup(g, 'gem', e.x, e.y, d.coins);
   } else {
     spawnPowerup(g, 'coin', e.x, e.y, d.coins);
@@ -569,6 +640,17 @@ export function hitPlayer(g, dmg) {
   const p = g.player;
   if (!p || !p.alive || p.invuln > 0) return;
 
+  // PHANTOM trait: phase cloak
+  if (g.stats.planeId === 'phantom' && Math.random() < 0.15) {
+    p.invuln = 0.35;
+    floatText(g, p.x, p.y - 10, 'PHASE!', '#b388ff', 1.1);
+    burst(g, p.x, p.y, ['#b388ff', '#ffffff'], 6, 90, 2, 0.3);
+    sfx('shield');
+    return;
+  }
+  // TITAN trait: reinforced hull
+  if (g.stats.planeId === 'titan') dmg = Math.max(1, Math.round(dmg * 0.88 * 10) / 10);
+
   if (p.shield > 0) {
     p.shield -= 1;
     p.invuln = 0.7;
@@ -587,7 +669,9 @@ export function hitPlayer(g, dmg) {
   g.shake(6);
   g.hurtFlash = 0.35;
   burst(g, p.x, p.y, ['#ff5d73', '#ffffff'], 14, 130, 2, 0.45);
+  g.addRing(p.x, p.y, '#ff5d73', 30, 2.2);
   sfx('hurt');
+  buzz(55);
   g.combo = 0;
 
   if (p.hp <= 0) {
@@ -605,6 +689,8 @@ export function useNuke(g) {
   g.runNuke -= 1;
   g.nukeFlash = 0.8;
   g.shake(12);
+  g.addRing(g.player.x, g.player.y - 56, '#ffe66d', 210, 3.0);
+  g.hitStop = Math.max(g.hitStop, 0.1);
   sfx('nuke');
   for (const b of g.ebullets) b.dead = true;
   for (const e of g.enemies) {

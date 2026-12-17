@@ -10,7 +10,7 @@ import { gameplayStart, gameplayStop } from './sdk.js';
 import { sfx, startMusic, setIntensity } from './audio.js';
 import { consumeFlags } from './input.js';
 import { drawText } from './font.js';
-import { drawSprite } from './sprites.js';
+import { drawSprite, spriteSize } from './sprites.js';
 import * as E from './entities.js';
 
 export class Game {
@@ -57,6 +57,14 @@ export class Game {
     this.magnetPulse = 0;
     this.attractTimer = 2;
 
+    this.hitStop = 0;
+    this.rings = [];
+    this.bossWarn = 0;
+    try {
+      this.reduceMotion = typeof matchMedia === 'function'
+        && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) { this.reduceMotion = false; }
+
     this.initBackground();
   }
 
@@ -100,7 +108,12 @@ export class Game {
   }
 
   shake(n) {
-    if (this.save.settings.shake) this.shakeAmt = Math.max(this.shakeAmt, n);
+    if (this.save.settings.shake && !this.reduceMotion) this.shakeAmt = Math.max(this.shakeAmt, n);
+  }
+
+  addRing(x, y, color, max = 60, speed = 2.2) {
+    if (this.reduceMotion) return;
+    this.rings.push({ x, y, color, r: 6, max, speed, alpha: 1 });
   }
 
   // ----------------------------------------------------------
@@ -135,17 +148,64 @@ export class Game {
       });
     }
 
-    // clouds (pixel blobs pre-rendered)
+    // dusk sun glow baked into the sky
+    const sunX = this.W - 64, sunY = 46;
+    const glow = (r, a) => {
+      sctx.globalAlpha = a;
+      sctx.fillStyle = '#ffe6a8';
+      sctx.beginPath();
+      sctx.arc(sunX, sunY, r, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.globalAlpha = 1;
+    };
+    glow(30, 0.07);
+    glow(22, 0.10);
+    glow(14, 0.95);
+    sctx.fillStyle = '#fff6dc';
+    sctx.fillRect(sunX - 6, sunY - 8, 5, 4);
+    sctx.fillStyle = 'rgba(255,255,255,0.10)';
+    sctx.fillRect(sunX - 44, sunY - 4, 34, 2);
+    sctx.fillRect(sunX + 16, sunY + 7, 30, 2);
+
+    // clouds (pixel blobs pre-rendered, two depth layers)
     this.clouds = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 11; i++) {
+      const far = i >= 7;
       this.clouds.push({
+        far,
         x: Math.random() * this.W,
         y: Math.random() * this.H,
-        speed: 6 + Math.random() * 9,
-        scale: 1 + Math.random() * 1.6,
-        alpha: 0.05 + Math.random() * 0.07,
+        speed: far ? 3 + Math.random() * 4 : 6 + Math.random() * 9,
+        scale: far ? 2.2 + Math.random() * 1.4 : 1 + Math.random() * 1.6,
+        alpha: far ? 0.04 + Math.random() * 0.03 : 0.05 + Math.random() * 0.07,
       });
     }
+
+    // mountain silhouettes (own layer, drawn after stars)
+    const mts = document.createElement('canvas');
+    mts.width = this.W;
+    mts.height = this.H;
+    const m = mts.getContext('2d');
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ridge = (hBase, jag, color, step) => {
+      m.fillStyle = color;
+      m.beginPath();
+      m.moveTo(0, this.H);
+      let x = 0;
+      let y = this.H - hBase - rnd() * jag;
+      while (x <= this.W) {
+        m.lineTo(x, y);
+        x += step;
+        y = this.H - hBase - rnd() * jag;
+      }
+      m.lineTo(this.W, this.H);
+      m.closePath();
+      m.fill();
+    };
+    ridge(34, 26, '#16324f', 26);
+    ridge(20, 16, '#0d1f3a', 18);
+    this.mts = mts;
   }
 
   updateBackground(dt) {
@@ -171,15 +231,20 @@ export class Game {
       ctx.fillRect(s.x | 0, s.y | 0, sz, sz);
     }
     ctx.globalAlpha = 1;
-    // clouds
-    for (const c of this.clouds) {
-      ctx.globalAlpha = c.alpha;
-      ctx.fillStyle = '#cfe6ff';
-      const w = 26 * c.scale;
-      const h = 7 * c.scale;
-      ctx.fillRect(c.x | 0, c.y | 0, w, h);
-      ctx.fillRect((c.x + 6 * c.scale) | 0, (c.y - 5 * c.scale) | 0, w * 0.6, h * 0.8);
-      ctx.fillRect((c.x - 4 * c.scale) | 0, (c.y + 4 * c.scale) | 0, w * 0.75, h * 0.7);
+    // mountains
+    ctx.drawImage(this.mts, 0, 0);
+    // clouds: far layer first, then near
+    for (const pass of [true, false]) {
+      for (const c of this.clouds) {
+        if (c.far !== pass) continue;
+        ctx.globalAlpha = c.alpha;
+        ctx.fillStyle = '#cfe6ff';
+        const w = 26 * c.scale;
+        const h = 7 * c.scale;
+        ctx.fillRect(c.x | 0, c.y | 0, w, h);
+        ctx.fillRect((c.x + 6 * c.scale) | 0, (c.y - 5 * c.scale) | 0, w * 0.6, h * 0.8);
+        ctx.fillRect((c.x - 4 * c.scale) | 0, (c.y + 4 * c.scale) | 0, w * 0.75, h * 0.7);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -205,8 +270,11 @@ export class Game {
     this.powerups.length = 0;
     this.particles.length = 0;
     this.floats.length = 0;
+    this.rings.length = 0;
     this.spawnQueue.length = 0;
     this.waveActive = false;
+    this.hitStop = 0;
+    this.bossWarn = 0;
   }
 
   startRun() {
@@ -246,12 +314,14 @@ export class Game {
     if (this.mode !== 'play') return;
     this.mode = 'pause';
     setIntensity(0);
+    gameplayStop();
     this.event('pause');
   }
 
   resume() {
     if (this.mode !== 'pause') return;
     this.mode = 'play';
+    gameplayStart();
     this.event('resume');
   }
 
@@ -321,6 +391,7 @@ export class Game {
 
     if (this.wave % 5 === 0) {
       this.bossTier = Math.floor(this.wave / 5) - 1;
+      this.bossWarn = 2.6;
       this.spawnQueue.push({ type: 'boss', x: this.W / 2, at: 0.8 });
       this.spawnQueue.push({ type: 'grunt', x: this.W * 0.22, at: 3.2 });
       this.spawnQueue.push({ type: 'grunt', x: this.W * 0.78, at: 3.6 });
@@ -443,6 +514,13 @@ export class Game {
     if (flags.esc) { this.pause(); return; }
     if (flags.bomb) E.useNuke(this);
 
+    // hit-stop: brief freeze on big kills (keeps render alive)
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      this.updateEffects(dt * 0.2);
+      return;
+    }
+
     this.updateWaves(dt);
     E.updatePlayer(this, dt);
 
@@ -453,6 +531,7 @@ export class Game {
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.homing) this.steerHoming(b, dt);
+      b.px = b.x; b.py = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
@@ -462,6 +541,7 @@ export class Game {
     // enemy bullets
     for (const b of this.ebullets) {
       if (b.dead) continue;
+      b.px = b.x; b.py = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
@@ -488,6 +568,12 @@ export class Game {
 
   updateEffects(dt) {
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 26);
+    this.bossWarn = Math.max(0, this.bossWarn - dt);
+    for (const r of this.rings) {
+      r.r += r.speed * 60 * dt;
+      r.alpha = Math.max(0, 1 - r.r / r.max);
+    }
+    this.rings = this.rings.filter((r) => r.alpha > 0);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.nukeFlash = Math.max(0, this.nukeFlash - dt * 1.4);
     this.magnetPulse = Math.max(0, this.magnetPulse - dt);
@@ -660,13 +746,24 @@ export class Game {
       }
     }
 
-    // enemies
+    // enemies (elite = gold-tinted palette + floating hp bar)
+    const ELITE_PAL = { '1': '#ffe9a8', '2': '#e0a111', '3': '#7a5c00', '4': '#fff6d8', '8': '#ffffff' };
     for (const e of this.enemies) {
-      const pal = undefined;
+      const pal = e.elite ? ELITE_PAL : undefined;
       drawSprite(ctx, e.def.sprite, e.x, e.y, {
+        pal,
         flash: e.flash > 0,
         alpha: e.decor ? 0.75 : 1,
       });
+      if (e.elite && !e.decor && e.hp < e.maxHp) {
+        const bw = 20;
+        const hx = Math.round(e.x - bw / 2);
+        const hy = Math.round(e.y - spriteSize(e.def.sprite).h / 2 - 5);
+        ctx.fillStyle = '#241a05';
+        ctx.fillRect(hx, hy, bw, 3);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(hx, hy, Math.max(1, Math.round(bw * e.hp / e.maxHp)), 3);
+      }
       // sniper charge telegraph
       if (e.charging > 0) {
         const a = 0.3 + 0.4 * Math.sin(this.time * 30);
@@ -681,15 +778,41 @@ export class Game {
     if (p && (p.alive || this.mode === 'over')) {
       const blink = p.invuln > 0 && Math.floor(this.time * 22) % 2 === 0;
       const colors = this.currentPlaneColors();
-      drawSprite(ctx, this.currentPlaneSprite(), p.x, p.y, {
+      const spr = this.currentPlaneSprite();
+      const size = spriteSize(spr);
+      // banking: shear the sprite into the turn
+      const bank = p.bank || 0;
+      ctx.save();
+      ctx.translate(Math.round(p.x), Math.round(p.y));
+      if (!this.reduceMotion) ctx.transform(1, 0, -bank * 0.20, 1, 0, 0);
+      drawSprite(ctx, spr, 0, 0, {
         pal: { '1': colors[0], '2': colors[1] },
         alpha: blink ? 0.35 : (p.alive ? 1 : 0),
         flash: p.flash > 0,
       });
+      // animated engine flames
+      if (p.alive) {
+        const fy = Math.round(size.h / 2) - 1;
+        const offs = [-Math.round(size.w * 0.17), Math.round(size.w * 0.17)];
+        for (let i = 0; i < offs.length; i++) {
+          const flick = this.reduceMotion
+            ? 4
+            : 3 + Math.sin(this.time * 46 + i * 2.4) * 1.6 + Math.random() * 2;
+          const fh = Math.max(2, Math.round(flick));
+          ctx.fillStyle = '#ff9f1c';
+          ctx.fillRect(offs[i] - 1, fy, 3, fh);
+          ctx.fillStyle = '#ffe66d';
+          ctx.fillRect(offs[i], fy, 1, Math.max(1, fh - 2));
+        }
+      }
+      ctx.restore();
       // muzzle flash
       if (p.alive && p.fireTimer < 0.05) {
+        const ny = Math.round(p.y - size.h / 2);
         ctx.fillStyle = '#fff3c4';
-        ctx.fillRect((p.x - 1) | 0, (p.y - 13) | 0, 3, 4);
+        ctx.fillRect(Math.round(p.x) - 2, ny - 3, 5, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(p.x) - 1, ny - 5, 3, 3);
       }
     } else if (this.mode === 'menu') {
       // idle showcase plane on menu
@@ -699,6 +822,20 @@ export class Game {
         pal: { '1': colors[0], '2': colors[1] },
       });
     }
+
+    // bullet trails
+    ctx.globalAlpha = 0.32;
+    for (const b of this.bullets) {
+      if (b.px === undefined) continue;
+      ctx.fillStyle = b.color;
+      ctx.fillRect((b.px - 1) | 0, (b.py - 1) | 0, 3, 3);
+    }
+    for (const b of this.ebullets) {
+      if (b.px === undefined) continue;
+      ctx.fillStyle = '#ff5d73';
+      ctx.fillRect((b.px - 1) | 0, (b.py - 1) | 0, 3, 3);
+    }
+    ctx.globalAlpha = 1;
 
     // friendly bullets
     for (const b of this.bullets) {
@@ -751,6 +888,17 @@ export class Game {
     }
     ctx.globalAlpha = 1;
 
+    // shockwave rings
+    for (const r of this.rings) {
+      ctx.globalAlpha = r.alpha * 0.9;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
     // floating texts
     for (const f of this.floats) {
       const a = Math.max(0, Math.min(1, f.life / 0.9));
@@ -760,6 +908,27 @@ export class Game {
     }
 
     ctx.restore();
+
+    // boss WARNING banner
+    if (this.bossWarn > 0 && this.mode === 'play') {
+      const cy = 66;
+      const blink = Math.floor(this.bossWarn * 6) % 2 === 0;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#3d000d';
+      ctx.fillRect(0, cy - 15, this.W, 32);
+      ctx.globalAlpha = 1;
+      if (blink) {
+        ctx.fillStyle = '#ff2b4e';
+        ctx.fillRect(0, cy - 15, this.W, 2);
+        ctx.fillRect(0, cy + 15, this.W, 2);
+        drawText(ctx, 'WARNING', this.W / 2, cy - 9, {
+          align: 'center', scale: 2, color: '#ff2b4e', shadow: '#000000',
+        });
+        drawText(ctx, 'BOSS INCOMING', this.W / 2, cy + 6, {
+          align: 'center', scale: 1, color: '#ffd166',
+        });
+      }
+    }
 
     // full-screen flashes (not shaken)
     if (this.hurtFlash > 0) {

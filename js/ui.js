@@ -470,7 +470,7 @@ export class UI {
       const mini = makeSpriteCanvas(plane.sprite, 2, { '1': plane.colors[0], '2': plane.colors[1] });
       row.appendChild(mini);
       const info = document.createElement('div');
-      info.innerHTML = `<div class="p-name">${plane.name}</div><div class="p-sub">HP ${plane.hp} · SPD ${plane.speed} · DMG ${plane.dmg}</div>`;
+      info.innerHTML = `<div class="p-name">${plane.name}</div><div class="p-sub">HP ${plane.hp} · SPD ${plane.speed} · DMG ${plane.dmg}</div><div class="p-trait" title="${plane.trait ? plane.trait.desc : ''}">★ ${plane.trait ? plane.trait.name : ''}</div>`;
       row.appendChild(info);
       const pw = document.createElement('span');
       pw.className = 'p-power';
@@ -502,6 +502,10 @@ export class UI {
     });
     $('plane-name').textContent = plane.name;
     $('plane-desc').textContent = plane.desc;
+    const traitLine = $('plane-trait');
+    if (traitLine && plane.trait) {
+      traitLine.textContent = '★ ' + plane.trait.name + ' — ' + plane.trait.desc;
+    }
 
     // ---- paints ----
     const paintRow = $('paint-row');
@@ -707,6 +711,7 @@ export class UI {
         <h4>${plane.name}</h4>
         <div class="preview-box"></div>
         <div class="desc">${plane.desc}</div>
+        <div class="trait-chip" title="${plane.trait ? plane.trait.desc : ''}">★ ${plane.trait ? plane.trait.name : ''} · ${plane.trait ? plane.trait.desc : ''}</div>
         <div class="mini-stats">
           <span>HULL <b>${plane.hp}</b> · SPEED <b>${plane.speed}</b></span>
           <span>DAMAGE <b>${plane.dmg}</b> · RATE <b>${plane.rate}/s</b></span>

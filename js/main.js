@@ -8,8 +8,8 @@ import { Leaderboard } from './leaderboard.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { initInput } from './input.js';
-import { unlockAudio, startMusic, stopMusic } from './audio.js';
-import { initSDK } from './sdk.js';
+import { unlockAudio, startMusic, stopMusic, suspendAudio } from './audio.js';
+import { initSDK, loadingDone, setAdHooks } from './sdk.js';
 
 const canvas = document.getElementById('game');
 const save = loadSave();
@@ -21,15 +21,38 @@ let ui = null;
 const game = new Game({
   canvas,
   save,
-  on: (name, payload) => { if (ui) ui.handleGameEvent(name, payload); },
+  on: (name, payload) => {
+    if (name === 'runstart' || name === 'resume' || name === 'revive') requestWake();
+    else if (name === 'pause' || name === 'gameover' || name === 'menu') releaseWake();
+    if (ui) ui.handleGameEvent(name, payload);
+  },
 });
 
 ui = new UI({ save, game, leaderboard });
 ui.init();
 initInput(canvas);
 
-// ---- CrazyGames SDK ----
-initSDK();
+// ---- CrazyGames SDK (v3): loading screen + ad pause hooks ----
+initSDK().then(() => loadingDone()).catch(() => loadingDone());
+setAdHooks({
+  start: () => { suspendAudio(true); stopMusic(); },
+  end: () => { suspendAudio(false); if (save.settings.music) startMusic(); },
+});
+
+// ---- screen wake lock while a run is active ----
+let wakeLock = null;
+async function requestWake() {
+  try {
+    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (e) { /* not supported / permission denied */ }
+}
+function releaseWake() {
+  try {
+    if (wakeLock) { wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* ignore */ }
+}
 
 // ---- audio unlock on first user gesture ----
 let unlocked = false;

@@ -4,7 +4,7 @@
 // it can be unit-tested outside the browser.
 // ============================================================
 
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
 export const MAX_LEVEL = 100;
 
 // ------------------------------------------------------------
@@ -37,36 +37,42 @@ export const PLANES = [
     desc: 'Reliable starter fighter. Balanced in every way.',
     hp: 100, speed: 265, rate: 3.2, dmg: 11, shield: 3, magnet: 70,
     colors: ['#4cc9f0', '#2a6fbb'],
+    trait: { name: 'ACE WING', desc: '+12% fire rate' },
   },
   {
     id: 'hornet', name: 'HORNET', price: 2600, unlockLevel: 1, sprite: 'plane_hornet',
     desc: 'Sting-first interceptor with a quick trigger.',
     hp: 125, speed: 282, rate: 3.6, dmg: 12, shield: 3, magnet: 80,
     colors: ['#ffd166', '#e09f3e'],
+    trait: { name: 'SWARM ROUNDS', desc: 'Bullets pierce +1 target' },
   },
   {
     id: 'viper', name: 'VIPER', price: 6800, unlockLevel: 6, sprite: 'plane_viper',
     desc: 'Glass cannon dart. Fast, fragile, deadly.',
     hp: 105, speed: 332, rate: 4.3, dmg: 10, shield: 3, magnet: 70,
     colors: ['#80ff72', '#2ec4b6'],
+    trait: { name: 'VIPER FANG', desc: '+18% damage' },
   },
   {
     id: 'titan', name: 'TITAN', price: 15000, unlockLevel: 14, sprite: 'plane_titan',
     desc: 'Flying fortress. Slow turn, huge hull.',
     hp: 235, speed: 215, rate: 2.7, dmg: 18, shield: 4, magnet: 90,
     colors: ['#c77dff', '#7b2cbf'],
+    trait: { name: 'AEGIS HULL', desc: 'Incoming damage -12%' },
   },
   {
     id: 'phantom', name: 'PHANTOM', price: 28000, unlockLevel: 24, sprite: 'plane_phantom',
     desc: 'Stealth frame with a charged shield matrix.',
     hp: 150, speed: 305, rate: 4.1, dmg: 15, shield: 4, magnet: 95,
     colors: ['#b388ff', '#4a4e69'],
+    trait: { name: 'PHASE CLOAK', desc: '15% chance to negate a hit' },
   },
   {
     id: 'comet', name: 'COMET', price: 52000, unlockLevel: 38, sprite: 'plane_comet',
     desc: 'Endgame interceptor. Nothing survives its wake.',
     hp: 175, speed: 335, rate: 4.6, dmg: 17, shield: 5, magnet: 110,
     colors: ['#ff5d73', '#ff9f1c'],
+    trait: { name: 'AFTERBURNER', desc: '+14% speed, faster rounds' },
   },
 ];
 

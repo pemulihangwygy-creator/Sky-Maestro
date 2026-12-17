@@ -119,7 +119,7 @@ export default {
 ## PUBLISHING TO CRAZYGAMES
 
 1. Push this repository to GitHub (done — branch `arena/0602b269-sky-maestro`).
-2. Grab the build: download the **`SkyMaestro-v1.0.0.zip`** from this repo's *Releases* (or zip the repo yourself — no build step needed).
+2. Grab the build: download the **`SkyMaestro-v1.1.0.zip`** from this repo's *Releases* (or zip the repo yourself — no build step needed).
 3. Open the [CrazyGames developer portal](https://developer.crazygames.com/) → **New game** → upload the zip (or point it at the GitHub Pages URL).
 4. The SDK is already integrated:
    - `gameplayStart()` on run start / revive, `gameplayStop()` on death / quit,

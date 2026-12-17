@@ -85,7 +85,42 @@ export function initInput(canvas) {
   }, { passive: false });
 }
 
-/** Movement axis from keyboard, magnitude <= 1 */
+let padPrevStart = false;
+let padPrevA = false;
+
+/** Gamepad axis (left stick + d-pad) with edge-detected buttons. */
+function gamepadAxis() {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return { x: 0, y: 0 };
+    }
+    const pads = navigator.getGamepads();
+    for (const pad of pads) {
+      if (!pad || !pad.connected) continue;
+      const dz = (v) => (Math.abs(v) > 0.24 ? v : 0);
+      let x = dz(pad.axes[0] || 0);
+      let y = dz(pad.axes[1] || 0);
+      const b = pad.buttons || [];
+      const pressed = (i) => !!(b[i] && b[i].pressed);
+      if (pressed(14)) x = -1; // dpad left
+      if (pressed(15)) x = 1;  // dpad right
+      if (pressed(12)) y = -1; // dpad up
+      if (pressed(13)) y = 1;  // dpad down
+      // start = pause, A = bomb (edge-triggered)
+      const start = pressed(9);
+      if (start && !padPrevStart) input.escRequested = true;
+      padPrevStart = start;
+      const a = pressed(0);
+      if (a && !padPrevA) input.bombRequested = true;
+      padPrevA = a;
+      if (x && y) { x *= 0.7071; y *= 0.7071; }
+      return { x, y };
+    }
+  } catch (e) { /* no gamepad */ }
+  return { x: 0, y: 0 };
+}
+
+/** Movement axis from keyboard + gamepad, magnitude <= 1 */
 export function keyAxis() {
   let x = 0;
   let y = 0;
@@ -95,6 +130,11 @@ export function keyAxis() {
   if (k['w'] || k['arrowup']) y -= 1;
   if (k['s'] || k['arrowdown']) y += 1;
   if (x && y) { x *= 0.7071; y *= 0.7071; }
+  const gp = gamepadAxis();
+  if (Math.abs(gp.x) > Math.abs(x)) x = gp.x;
+  if (Math.abs(gp.y) > Math.abs(y)) y = gp.y;
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
   return { x, y };
 }
 

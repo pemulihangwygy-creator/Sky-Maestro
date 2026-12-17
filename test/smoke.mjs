@@ -18,7 +18,7 @@ function makeCtx() {
     save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
     beginPath: noop, arc: noop, stroke: noop, fill: noop, moveTo: noop,
     lineTo: noop, closePath: noop, fillText: noop, strokeText: noop,
-    rect: noop, ellipse: noop, setTransform: noop, resetTransform: noop,
+    rect: noop, ellipse: noop, setTransform: noop, transform: noop, resetTransform: noop,
     measureText: () => ({ width: 0 }),
     createLinearGradient: () => ({ addColorStop: noop }),
     createRadialGradient: () => ({ addColorStop: noop }),
@@ -152,6 +152,7 @@ const run = async () => {
   ok(cfg.xpForLevel(100) === Infinity, 'level 100 is cap');
   ok(cfg.PLANES.length >= 6 && cfg.MODULES.length >= 15, 'content pools present');
   ok(cfg.ENEMIES.boss && cfg.wavePool(10).length >= 5, 'wave pool unlocks');
+  ok(cfg.GAME_VERSION === '1.1.0', 'GAME_VERSION bumped to 1.1.0');
 
   section('sprites integrity');
   const { SPRITES, drawSprite } = await import('../js/sprites.js');
@@ -311,6 +312,84 @@ const run = async () => {
   ok(game.revive() === true, 'revive succeeds once');
   ok(game.mode === 'play' && p.alive, 'revive returns to play');
   ok(game.revive() === false, 'second revive is blocked');
+
+  section('v1.1: plane traits, elites, FX');
+  const ent = await import('../js/entities.js');
+  const { computeStats: cs } = await import('../js/stats.js');
+  const pristine = (plane) => ({
+    ...s2, selectedPlane: plane, upgrades: {},
+    equip: { weapon: null, engine: null, armor: null, gadget: null }, modules: [],
+  });
+  const aSt = cs(pristine('arrow'));
+  const vSt = cs(pristine('viper'));
+  const cSt = cs(pristine('comet'));
+  ok(Math.abs(aSt.rate - 3.2 * 1.12) < 0.02, 'ARROW trait: +12% fire rate (' + aSt.rate + ')');
+  ok(Math.abs(vSt.dmg - 10 * 1.18) < 0.05, 'VIPER trait: +18% damage (' + vSt.dmg + ')');
+  ok(Math.abs(cSt.speed - Math.round(335 * 1.14)) <= 1 && cSt.bulletMul === 1.12,
+    'COMET trait: +speed and faster rounds');
+  ok(cfg.PLANES.every((pl) => pl.trait && pl.trait.name && pl.trait.desc),
+    'every plane defines a named trait');
+
+  // TITAN damage reduction (shield off so damage lands on hull)
+  game.save.selectedPlane = 'titan';
+  game.refreshStats();
+  const tp = game.player;
+  tp.shield = 0; tp.hp = tp.maxHp; tp.invuln = 0;
+  hitPlayer(game, 100);
+  const lost = tp.maxHp - tp.hp;
+  ok(Math.abs(lost - 88) < 0.01, 'TITAN trait reduces incoming damage 12% (lost ' + lost + ')');
+
+  // PHANTOM phase cloak (force the 15% roll)
+  game.save.selectedPlane = 'phantom';
+  game.refreshStats();
+  const fp = game.player;
+  fp.shield = 0; fp.hp = fp.maxHp; fp.invuln = 0;
+  const hp0 = fp.hp;
+  const origRandom = Math.random;
+  Math.random = () => 0.01;
+  hitPlayer(game, 50);
+  Math.random = origRandom;
+  ok(fp.hp === hp0 && fp.invuln > 0, 'PHANTOM trait negates the hit (phase)');
+
+  // HORNET swarm rounds add pierce
+  game.save.selectedPlane = 'hornet';
+  game.refreshStats();
+  game.player.alive = true;
+  game.bullets.length = 0;
+  ent.fireWeapon(game);
+  ok(game.bullets.length > 0 && game.bullets.every((b) => b.pierce >= 1),
+    'HORNET trait: swarm rounds pierce +1');
+
+  // ELITE enemies at wave >= 10
+  game.wave = 10;
+  Math.random = () => 0.0;
+  const el = ent.spawnEnemy(game, 'grunt', 100, 40);
+  Math.random = origRandom;
+  ok(el && el.elite === true, 'wave 10+ spawns elite enemies');
+  ok(el && Math.abs(el.hp - Math.round(el.def.hp * 2.2)) <= 1, 'elite hp x2.2');
+  Math.random = () => 0.99;
+  const el2 = ent.spawnEnemy(game, 'grunt', 140, 40);
+  Math.random = origRandom;
+  ok(el && el2 && !el2.elite, 'control spawn is NOT elite');
+  ok(el && el2 && el.def.coins === Math.round(el2.def.coins * 2)
+    && el.def.xp === Math.round(el2.def.xp * 2),
+    'elite rewards doubled (coins ' + (el && el.def.coins) + ' vs ' + (el2 && el2.def.coins) + ')');
+
+  // FX: hit-stop + shockwave rings on boss kill, WARNING on boss wave
+  const boss = ent.spawnEnemy(game, 'boss', 240, 60);
+  ok(boss && boss.isBoss, 'boss spawns for FX test');
+  game.hitStop = 0;
+  game.rings.length = 0;
+  ent.damageEnemy(game, boss, 999999);
+  ok(game.hitStop > 0, 'boss kill triggers hit-stop');
+  ok(game.rings.length >= 2, 'boss kill spawns shockwave rings (' + game.rings.length + ')');
+  game.hitStop = 0;
+  game.wave = 4;
+  game.startWave();
+  ok(game.bossWarn > 0, 'boss wave arms the WARNING banner');
+  game.bossWarn = 0;
+  game.save.selectedPlane = 'arrow';
+  game.refreshStats();
 
   section('pause / quit / menu');
   game.pause();

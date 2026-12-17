@@ -1,6 +1,8 @@
 // ============================================================
 // SKY MAESTRO - Chiptune audio (WebAudio synthesis, no assets)
 // ============================================================
+import { platformMuted } from './sdk.js';
+
 let ctx = null;
 let master = null;
 let sfxBus = null;
@@ -9,6 +11,7 @@ let noiseBuf = null;
 
 let soundOn = true;
 let musicOn = true;
+let suspended = false; // true while a rewarded/midgame ad plays
 let musicTimer = null;
 let musicStep = 0;
 let nextNoteTime = 0;
@@ -57,9 +60,21 @@ export function unlockAudio() {
   ensure();
 }
 
+function applyMaster() {
+  if (!master) return;
+  const on = soundOn && !suspended && !platformMuted();
+  master.gain.value = on ? 0.9 : 0;
+}
+
+/** Silence everything while an ad is playing (CrazyGames requirement). */
+export function suspendAudio(v) {
+  suspended = !!v;
+  applyMaster();
+}
+
 export function setSound(on) {
   soundOn = on;
-  if (master) master.gain.value = on ? 0.9 : 0;
+  applyMaster();
 }
 
 export function setMusic(on) {
@@ -113,7 +128,8 @@ function noise({ dur = 0.2, vol = 0.2, f0 = 1200, f1 = 0, delay = 0, type = 'low
 }
 
 export function sfx(name) {
-  if (!soundOn) return;
+  applyMaster();
+  if (!soundOn || suspended || platformMuted()) return;
   switch (name) {
     case 'shoot':
       tone({ type: 'square', f0: 900, f1: 420, dur: 0.07, vol: 0.07 });
@@ -240,6 +256,8 @@ function scheduleNote(step, time) {
 
 function scheduler() {
   if (!ctx || !musicOn) return;
+  applyMaster();
+  if (suspended || platformMuted()) return;
   while (nextNoteTime < ctx.currentTime + 0.12) {
     scheduleNote(musicStep, nextNoteTime);
     musicStep = (musicStep + 1) % 16;

@@ -55,6 +55,7 @@ export function computeStats(save) {
     proj: 'single',
     dmgMult: 1,
     rateMult: 1,
+    bulletMul: 1,
     weaponName: 'STOCK CANNON',
     weaponRarity: 'common',
     weaponModule: null,
@@ -98,6 +99,11 @@ export function computeStats(save) {
   // Weapon multipliers
   s.dmg *= s.dmgMult;
   s.rate *= s.rateMult;
+
+  // Plane traits (unique passives)
+  if (s.planeId === 'arrow') s.rate *= 1.12;
+  else if (s.planeId === 'viper') s.dmg *= 1.18;
+  else if (s.planeId === 'comet') { s.speed *= 1.14; s.bulletMul = 1.12; }
 
   // Clamp & round
   s.hp = Math.max(1, Math.round(s.hp));
